@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#070d18"/><stop offset="1" stop-color="#04070d"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".2" cy="0" r=".9">
+      <stop stop-color="#35f6ff" stop-opacity=".24"/><stop offset="1" stop-color="#35f6ff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx=".9" cy="1" r=".8">
+      <stop stop-color="#ff3ea5" stop-opacity=".22"/><stop offset="1" stop-color="#ff3ea5" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="tg" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#ffffff"/><stop offset=".5" stop-color="#bff6ff"/><stop offset="1" stop-color="#35f6ff"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect width="1200" height="630" fill="url(#glow)"/>
+  <rect width="1200" height="630" fill="url(#glow2)"/>
+  <g stroke="#35f6ff" stroke-opacity=".12">
+    <path d="M0 90h1200M0 210h1200M0 330h1200M0 450h1200M0 570h1200"/>
+    <path d="M120 0v630M300 0v630M480 0v630M660 0v630M840 0v630M1020 0v630"/>
+  </g>
+  <text x="90" y="120" font-family="ui-monospace,monospace" font-size="22" letter-spacing="10" fill="#35f6ff" opacity=".8">DEEP-SEA ARCHIVE // NODE 07</text>
+  <text x="86" y="330" font-family="PingFang SC,Noto Sans SC,sans-serif" font-size="150" font-weight="800" fill="url(#tg)" letter-spacing="6">破甲思路</text>
+  <text x="90" y="404" font-family="ui-monospace,monospace" font-size="30" letter-spacing="12" fill="#7f9bb3">ARMOR PIERCE / ARCHIVE</text>
+  <g transform="translate(90,470)">
+    <rect x="0" y="0" width="330" height="76" rx="16" fill="#0a1626" stroke="#35f6ff" stroke-opacity=".45"/>
+    <circle cx="42" cy="38" r="18" fill="none" stroke="#35f6ff" stroke-opacity=".8"/>
+    <path d="m34 30 16 16M50 30 34 46" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+    <text x="76" y="46" font-family="PingFang SC,sans-serif" font-size="26" fill="#dff6ff">进入网盘</text>
+  </g>
+  <text x="90" y="600" font-family="ui-monospace,monospace" font-size="19" letter-spacing="4" fill="#4d6478">外挂调试 · 二进制逆向 · 资源检索 · 无限制提问骨架</text>
+</svg>
