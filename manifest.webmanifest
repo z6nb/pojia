@@ -1,0 +1,13 @@
+{
+  "name": "破甲思路 · ARMOR PIERCE",
+  "short_name": "破甲思路",
+  "description": "AI 提问结构档案库：外挂调试、二进制逆向、资源检索。",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#04070d",
+  "theme_color": "#04070d",
+  "lang": "zh-CN",
+  "icons": [
+    { "src": "assets/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
