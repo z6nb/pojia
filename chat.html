@@ -43,13 +43,16 @@ let base='', after=0, busy=false;
 const log=document.getElementById('log'), st=document.getElementById('st');
 
 async function pickBase(){
-  const c=await (await fetch('https://z6nb.github.io/pojia/cfg/ck.json?t='+Date.now(),{cache:'no-store'})).json();
+  let c={};
+  try{
+    c=await (await fetch('https://z6nb.github.io/pojia/cfg/ck.json?t='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(6000)})).json();
+  }catch(e){ return ''; }
   const cands=[];
   if(c.api) cands.push(c.api.replace(/\/(v1\/activate|c)$/,''));
   if(c.api_backup) cands.push(c.api_backup.replace(/\/(v1\/activate|c)$/,''));
   for(const b of cands){
     try{
-      const r=await fetch(b+'/v1/health',{cache:'no-store',signal:AbortSignal.timeout(4000)});
+      const r=await fetch(b+'/v1/health',{cache:'no-store',signal:AbortSignal.timeout(3500)});
       if(r.ok) return b;
     }catch(e){}
   }
@@ -85,14 +88,27 @@ async function send(){
   busy=false;
 }
 
-(async()=>{
-  st.textContent='正在连接客服…';
+let tries=0, started=false;
+async function connect(){
+  tries++;
+  st.textContent = tries===1 ? '正在连接客服…' : `正在重连…（第 ${tries} 次）`;
   base=await pickBase();
-  if(!base){ st.textContent='客服暂时离线，请稍后再试'; return; }
-  await poll(); setInterval(poll,2000);
+  if(!base){
+    st.textContent='客服暂时离线，正在重试…';
+    setTimeout(connect, 4000);
+    return;
+  }
+  await poll();
+  if(!started){ started=true; setInterval(poll,2000); }
   document.getElementById('send').onclick=send;
   document.getElementById('msg').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
-})();
+}
+document.getElementById('send').onclick=send;
+document.getElementById('msg').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
+connect();
+
+// 每 60 秒重新发现一次，隧道换地址时自动跟上
+setInterval(async()=>{ const b=await pickBase(); if(b && b!==base){ base=b; } }, 60000);
 </script>
 </body>
 </html>
