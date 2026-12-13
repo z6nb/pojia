@@ -7,12 +7,12 @@
 <style>
 :root{--bg:#0f1218;--panel:#171c26;--line:#252d3c;--ink:#e8edf7;--muted:#8b95a7;--brand:#2196f3}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"Noto Sans SC",sans-serif;display:flex;flex-direction:column}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"Noto Sans SC",sans-serif;display:flex;flex-direction:column}
 header{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;background:var(--panel)}
-.dot{width:9px;height:9px;border-radius:50%;background:#34d399;box-shadow:0 0 0 4px rgba(52,211,153,.15)}
-h1{font-size:16px;margin:0}
-.sub{font-size:11px;color:var(--muted)}
+.dot{width:9px;height:9px;border-radius:50%;background:#8b95a7}
+.dot.on{background:#34d399;box-shadow:0 0 0 4px rgba(52,211,153,.15)}
+h1{font-size:16px;margin:0}.sub{font-size:11px;color:var(--muted)}
 #log{flex:1;overflow-y:auto;padding:16px 14px;display:flex;flex-direction:column;gap:9px}
 .m{max-width:82%;padding:10px 13px;border-radius:14px;font-size:14.5px;word-break:break-word;white-space:pre-wrap}
 .c{align-self:flex-end;background:var(--brand);color:#fff;border-bottom-right-radius:5px}
@@ -20,95 +20,56 @@ h1{font-size:16px;margin:0}
 .t{font-size:10px;color:var(--muted);align-self:center;margin:4px 0}
 footer{padding:10px 12px;border-top:1px solid var(--line);background:var(--panel);display:flex;gap:8px}
 input{flex:1;background:#12161f;border:1px solid var(--line);color:var(--ink);border-radius:12px;padding:11px 14px;font-size:15px;outline:none}
-input:focus{border-color:var(--brand)}
 button{border:0;border-radius:12px;background:var(--brand);color:#fff;padding:0 18px;font-size:15px}
 button:disabled{opacity:.5}
 </style>
 </head>
 <body>
 <header>
-  <div class="dot"></div>
+  <div class="dot" id="dot"></div>
   <div><h1>938 在线客服</h1><div class="sub" id="st">正在连接…</div></div>
 </header>
 <div id="log"><div class="t">有问题直接发，客服会尽快回你</div></div>
-<footer>
-  <input id="msg" placeholder="输入消息…" autocomplete="off">
-  <button id="send">发送</button>
-</footer>
+<footer><input id="msg" placeholder="输入消息…" autocomplete="off"><button id="send" disabled>发送</button></footer>
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
+const ROOM='kf938a7c2';
 const KEY='938_sid';
 let sid=localStorage.getItem(KEY);
-if(!sid){ sid='c'+Math.random().toString(36).slice(2,10); localStorage.setItem(KEY,sid); }
-let base='', after=0, busy=false;
-const log=document.getElementById('log'), st=document.getElementById('st');
+if(!sid){ sid='c'+Math.random().toString(36).slice(2,9); localStorage.setItem(KEY,sid); }
+const log=document.getElementById('log'), st=document.getElementById('st'), dot=document.getElementById('dot');
+function add(cls,text){const d=document.createElement('div');d.className='m '+cls;d.textContent=text;log.appendChild(d);log.scrollTop=log.scrollHeight;}
 
-async function pickBase(){
-  let c={};
-  try{
-    c=await (await fetch('https://z6nb.github.io/pojia/cfg/ck.json?t='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(6000)})).json();
-  }catch(e){ return ''; }
-  const cands=[];
-  if(c.api) cands.push(c.api.replace(/\/(v1\/activate|c)$/,''));
-  if(c.api_backup) cands.push(c.api_backup.replace(/\/(v1\/activate|c)$/,''));
-  for(const b of cands){
-    try{
-      const r=await fetch(b+'/v1/health',{cache:'no-store',signal:AbortSignal.timeout(3500)});
-      if(r.ok) return b;
-    }catch(e){}
-  }
-  return cands[0]||'';
-}
-
-function add(role,text){
-  const d=document.createElement('div');
-  d.className='m '+role; d.textContent=text; log.appendChild(d);
-  log.scrollTop=log.scrollHeight;
-}
-
-async function poll(){
-  if(!base) return;
-  try{
-    const r=await fetch(base+'/chat/poll?sid='+sid+'&after='+after,{cache:'no-store'});
-    const j=await r.json();
-    (j.msgs||[]).forEach(m=>{ add(m.role==='o'?'o':'c', m.text); after=Math.max(after,m.id); });
+let client=null, started=false;
+function connect(){
+  st.textContent='正在连接客服…';
+  client=mqtt.connect('wss://broker.emqx.io:8084/mqtt',{connectTimeout:8000,reconnectPeriod:3000,clientId:'c_'+sid});
+  client.on('connect',()=>{
+    dot.classList.add('on');
     st.textContent='在线 · 客服通常 1 分钟内回复';
-  }catch(e){ st.textContent='连接中断，正在重试…'; }
+    document.getElementById('send').disabled=false;
+    client.subscribe('j938/'+ROOM+'/out/'+sid,{qos:0});
+  });
+  client.on('reconnect',()=>{st.textContent='重连中…';dot.classList.remove('on');});
+  client.on('close',()=>{st.textContent='连接中断，正在重试…';dot.classList.remove('on');document.getElementById('send').disabled=true;});
+  client.on('message',(t,p)=>{
+    try{
+      const m=JSON.parse(p.toString());
+      if(m.text) add('o',m.text);
+    }catch(e){}
+  });
 }
-
-async function send(){
-  const v=document.getElementById('msg').value.trim();
-  if(!v||busy) return;
-  busy=true;
-  document.getElementById('msg').value='';
+function send(){
+  const el=document.getElementById('msg');
+  const v=el.value.trim(); if(!v||!client||!client.connected) return;
+  el.value='';
   add('c',v);
-  try{
-    await fetch(base+'/chat/send',{method:'POST',headers:{'content-type':'application/json'},
-      body:JSON.stringify({sid,role:'c',text:v})});
-  }catch(e){ add('t','发送失败，请重试'); }
-  busy=false;
-}
-
-let tries=0, started=false;
-async function connect(){
-  tries++;
-  st.textContent = tries===1 ? '正在连接客服…' : `正在重连…（第 ${tries} 次）`;
-  base=await pickBase();
-  if(!base){
-    st.textContent='客服暂时离线，正在重试…';
-    setTimeout(connect, 4000);
-    return;
-  }
-  await poll();
-  if(!started){ started=true; setInterval(poll,2000); }
-  document.getElementById('send').onclick=send;
-  document.getElementById('msg').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
+  client.publish('j938/'+ROOM+'/in',JSON.stringify({sid,text:v,ts:Date.now()}),{qos:0});
 }
 document.getElementById('send').onclick=send;
 document.getElementById('msg').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
 connect();
-
-// 每 60 秒重新发现一次，隧道换地址时自动跟上
-setInterval(async()=>{ const b=await pickBase(); if(b && b!==base){ base=b; } }, 60000);
+setInterval(()=>{ if(client&&!client.connected){ try{client.reconnect()}catch(e){} } },5000);
 </script>
 </body>
 </html>
