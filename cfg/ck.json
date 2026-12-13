@@ -1,0 +1,5 @@
+{
+ "api": "https://lawsuit-logged-exam-passing.trycloudflare.com/v1/activate",
+ "ts": 1797121729356,
+ "note": "cloudflared 临时隧道，换地址只改这个文件"
+}
