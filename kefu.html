@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>938 客服工作台</title>
+<style>
+:root{--bg:#0f1218;--panel:#171c26;--line:#252d3c;--ink:#e8edf7;--muted:#8b95a7;--brand:#2196f3}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"Noto Sans SC",sans-serif;display:flex;flex-direction:column}
+header{padding:12px 14px;border-bottom:1px solid var(--line);background:var(--panel);display:flex;gap:8px;align-items:center}
+header b{font-size:15px}
+header .sp{flex:1}
+button{border:0;border-radius:10px;background:var(--brand);color:#fff;padding:8px 14px;font-size:14px}
+button.ghost{background:#232a37;color:#c3ccdc}
+input{background:#12161f;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:9px 12px;font-size:14px;outline:none;flex:1}
+#body{flex:1;display:flex;overflow:hidden}
+#list{width:38%;min-width:150px;border-right:1px solid var(--line);overflow-y:auto}
+.s{padding:11px 12px;border-bottom:1px solid #1c222d;cursor:pointer}
+.s.on{background:#1b2331;border-left:3px solid var(--brand)}
+.s .n{font-size:13px;color:#cfd8e8}
+.s .p{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#chat{flex:1;display:flex;flex-direction:column}
+#log{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:8px}
+.m{max-width:85%;padding:9px 12px;border-radius:13px;font-size:14px;white-space:pre-wrap;word-break:break-word}
+.c{align-self:flex-start;background:var(--panel);border:1px solid var(--line)}
+.o{align-self:flex-end;background:var(--brand);color:#fff}
+#bar{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line);background:var(--panel)}
+#hint{color:var(--muted);font-size:12px;padding:20px;text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <b>客服工作台</b>
+  <span class="sp"></span>
+  <span id="who" style="font-size:12px;color:#8b95a7"></span>
+  <button class="ghost" id="logout" style="display:none">退出</button>
+</header>
+<div id="body">
+  <div id="list"><div id="hint">输入口令后显示会话</div></div>
+  <div id="chat">
+    <div id="log"><div id="hint">选择左边一个会话开始回复</div></div>
+    <div id="bar">
+      <input id="msg" placeholder="回复内容…" disabled>
+      <button id="send" disabled>发送</button>
+    </div>
+  </div>
+</div>
+<script>
+let base='', key=localStorage.getItem('938_kf')||'', cur='', after=0, sessions=[];
+const $=id=>document.getElementById(id);
+
+async function pickBase(){
+  const c=await (await fetch('https://z6nb.github.io/pojia/cfg/ck.json?t='+Date.now(),{cache:'no-store'})).json();
+  const cands=[];
+  if(c.api) cands.push(c.api.replace(/\/(v1\/activate|c)$/,''));
+  if(c.api_backup) cands.push(c.api_backup.replace(/\/(v1\/activate|c)$/,''));
+  for(const b of cands){
+    try{ const r=await fetch(b+'/v1/health',{signal:AbortSignal.timeout(4000)}); if(r.ok) return b; }catch(e){}
+  }
+  return cands[0]||'';
+}
+
+function renderList(){
+  const box=$('list');
+  if(!sessions.length){ box.innerHTML='<div id="hint">暂无会话</div>'; return; }
+  box.innerHTML='';
+  sessions.forEach(s=>{
+    const d=document.createElement('div');
+    d.className='s'+(s.sid===cur?' on':'');
+    const t=new Date(s.ts*1000).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});
+    d.innerHTML=`<div class="n">${s.role==='o'?'我：':''}${escapeHtml(s.last)}</div><div class="p">${s.sid} · ${t}</div>`;
+    d.onclick=()=>openSession(s.sid);
+    box.appendChild(d);
+  });
+}
+function escapeHtml(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+
+async function loadSessions(){
+  try{
+    const r=await fetch(base+'/chat/sessions?key='+encodeURIComponent(key),{cache:'no-store'});
+    const j=await r.json();
+    if(!j.ok){ $('who').textContent='口令不对'; return false; }
+    sessions=j.sessions||[]; renderList(); $('who').textContent='已连接 · '+sessions.length+' 个会话';
+    return true;
+  }catch(e){ $('who').textContent='连接失败'; return false; }
+}
+
+async function openSession(sid){
+  cur=sid; after=0; renderList();
+  $('log').innerHTML='';
+  $('msg').disabled=false; $('send').disabled=false;
+  await pollOnce(true);
+}
+async function pollOnce(reset){
+  if(!cur) return;
+  try{
+    const r=await fetch(base+'/chat/poll?sid='+cur+'&after='+after,{cache:'no-store'});
+    const j=await r.json();
+    (j.msgs||[]).forEach(m=>{
+      const d=document.createElement('div');
+      d.className='m '+(m.role==='o'?'o':'c'); d.textContent=m.text;
+      $('log').appendChild(d); after=Math.max(after,m.id);
+    });
+    if((j.msgs||[]).length) $('log').scrollTop=$('log').scrollHeight;
+  }catch(e){}
+}
+async function send(){
+  const v=$('msg').value.trim(); if(!v||!cur) return;
+  $('msg').value='';
+  try{
+    await fetch(base+'/chat/send',{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({sid:cur,role:'o',key,text:v})});
+    await pollOnce();
+  }catch(e){ alert('发送失败'); }
+}
+
+(async()=>{
+  base=await pickBase();
+  if(!base){ alert('服务不可达'); return; }
+  if(!key) key=prompt('输入客服口令')||'';
+  localStorage.setItem('938_kf',key);
+  if(!(await loadSessions())){ key=''; localStorage.removeItem('938_kf'); }
+  $('logout').style.display='inline-block';
+  $('logout').onclick=()=>{localStorage.removeItem('938_kf');location.reload()};
+  $('send').onclick=send;
+  $('msg').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
+  setInterval(async()=>{ await loadSessions(); await pollOnce(); },2500);
+})();
+</script>
+</body>
+</html>
